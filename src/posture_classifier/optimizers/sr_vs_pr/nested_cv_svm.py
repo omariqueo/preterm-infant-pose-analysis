@@ -1,0 +1,129 @@
+import pandas as pd
+from sklearn.svm import SVC
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+
+from eval_utils import (
+    evaluar_modelo_nested_cv,
+    feature_cols,
+    filtrar_clases
+)
+
+# =========================================================
+# CARGAR DATASETS
+# =========================================================
+
+features_df = pd.read_csv("data/features_dataset.csv")
+index_df = pd.read_csv("data/dataset_index.csv")
+
+# =========================================================
+# UNIR DATASETS
+# =========================================================
+
+df = features_df.merge(
+    index_df[["video_id", "patient_id", "label"]],
+    on=["video_id", "patient_id", "label"],
+    how="inner"
+)
+
+# =========================================================
+# FILTRAR CLASES
+# =========================================================
+
+X, y, groups = filtrar_clases(
+    df,
+    ["sincronico_rigido", "pobre_repertorio"]
+)
+
+
+# =========================================================
+# CONSTRUCTOR DEL MODELO
+# =========================================================
+
+constructor_modelo = lambda C: SVC(
+    kernel="linear",
+    C=C,
+    probability=True,
+    class_weight="balanced",
+    random_state=42
+)
+
+# =========================================================
+# GRID DE HIPERPARÁMETROS
+# =========================================================
+
+param_grid = []
+
+for C in [0.01, 0.1, 1, 10, 100]:
+
+    param_grid.append({
+        "C": C
+    })
+
+# =========================================================
+# GRID DE SELECCIÓN DE VARIABLES
+# =========================================================
+
+selector_grid = [
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    34
+]
+
+# =========================================================
+# NESTED CROSS VALIDATION
+# =========================================================
+
+resultados_nested = evaluar_modelo_nested_cv(
+    constructor_modelo=constructor_modelo,
+    param_grid=param_grid,
+    selector_grid=selector_grid,
+    X=X,
+    y=y,
+    groups=groups,
+    feature_cols=feature_cols,
+    metrica_objetivo="AUC",
+    escalar=True,
+    clase_positiva="sincronico_rigido",
+    n_splits_outer=5,
+    n_splits_inner=5,
+    usar_mejor_umbral=True
+)
+
+# =========================================================
+# RESULTADOS POR OUTER FOLD
+# =========================================================
+
+print("\n=======================================")
+print("RESULTADOS NESTED CV")
+print("=======================================\n")
+
+print(resultados_nested)
+
+# =========================================================
+# RESUMEN FINAL
+# =========================================================
+
+resumen = (
+    resultados_nested[
+        ["AUC", "Sensibilidad", "Especificidad"]
+    ]
+    .agg(["mean", "std"])
+    .T
+    .rename(columns={
+        "mean": "Promedio",
+        "std": "Desviación estándar"
+    })
+)
+
+print("\n=======================================")
+print("RESUMEN")
+print("=======================================\n")
+
+print(resumen)

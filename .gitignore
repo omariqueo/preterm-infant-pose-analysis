@@ -1,0 +1,27 @@
+# datos y archivos derivados
+data/
+*.csv
+*.xlsx
+*.xls
+*.png
+*.npy
+*.npz
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.zip
+
+# python
+__pycache__/
+*.pyc
+
+# environments
+environment_full.yml
+environment.yml
+
+# configuracion local
+.env
+.venv/
+env/
+.ipynb_checkpoints/
